@@ -31,6 +31,8 @@ export default function ContactProfileScreen() {
     chats = [],
     activeChatId,
     selectedContactId,
+    routeParams = {},
+    userProfile,
     navigateTo,
     goBack,
     theme,
@@ -42,12 +44,31 @@ export default function ContactProfileScreen() {
   const safeContacts = Array.isArray(contacts) ? contacts : [];
   const safeChats = Array.isArray(chats) ? chats : [];
 
+  const isMyProfile = Boolean(
+    routeParams?.isMe ||
+      routeParams?.contactId === 'me' ||
+      (userProfile?.id && routeParams?.contactId === userProfile.id)
+  );
+
   const activeChat = useMemo(() => {
     return safeChats.find((c) => c.id === activeChatId) || null;
   }, [safeChats, activeChatId]);
 
   const contact = useMemo(() => {
-    const bySelected = safeContacts.find((c) => c.id === selectedContactId);
+    if (isMyProfile && userProfile) {
+      return {
+        id: userProfile.id || 'me',
+        name: userProfile.name || 'Rawan Albreem',
+        username: userProfile.username || '@rawan_dev',
+        phone: userProfile.phone || '+970 59 ••• ••••',
+        status: 'online',
+        avatarColor: colors.primary,
+        muted: false,
+      };
+    }
+
+    const targetId = routeParams?.contactId || selectedContactId;
+    const bySelected = safeContacts.find((c) => c.id === targetId);
     if (bySelected) return bySelected;
 
     if (activeChat) {
@@ -87,7 +108,15 @@ export default function ContactProfileScreen() {
         muted: false,
       }
     );
-  }, [safeContacts, selectedContactId, activeChat, colors.primary]);
+  }, [
+    isMyProfile,
+    userProfile,
+    routeParams?.contactId,
+    safeContacts,
+    selectedContactId,
+    activeChat,
+    colors.primary,
+  ]);
 
   const [notificationsOn, setNotificationsOn] = useState(!contact?.muted);
 
@@ -108,7 +137,9 @@ export default function ContactProfileScreen() {
           <Text style={styles.headerAction}>←</Text>
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Contact Info</Text>
+        <Text style={styles.headerTitle}>
+          {isMyProfile ? 'My Profile' : 'Contact Info'}
+        </Text>
 
         <View style={styles.headerSpacer} />
       </View>
@@ -145,47 +176,49 @@ export default function ContactProfileScreen() {
             {contact?.status || 'last seen recently'}
           </Text>
 
-          <View style={styles.actionButtonsRow}>
-            <TouchableOpacity
-              style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
-              onPress={() =>
-                activeChatId
-                  ? navigateTo('ChatRoom', {
-                      chatId: activeChatId,
-                      contactId: contact?.id,
-                    })
-                  : goBack()
-              }
-            >
-              <Text style={styles.primaryActionText}>💬 Back to Chat</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.secondaryActionBtn,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-              onPress={() =>
-                navigateTo('SharedMedia', {
-                  chatId: activeChatId,
-                  contactId: contact?.id,
-                  mediaTab: 'photos',
-                })
-              }
-            >
-              <Text
-                style={[
-                  styles.secondaryActionText,
-                  { color: colors.textPrimary },
-                ]}
+          {!isMyProfile ? (
+            <View style={styles.actionButtonsRow}>
+              <TouchableOpacity
+                style={[styles.primaryActionBtn, { backgroundColor: colors.primary }]}
+                onPress={() =>
+                  activeChatId
+                    ? navigateTo('ChatRoom', {
+                        chatId: activeChatId,
+                        contactId: contact?.id,
+                      })
+                    : goBack()
+                }
               >
-                🖼️ Shared Media
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <Text style={styles.primaryActionText}>💬 Back to Chat</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.secondaryActionBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() =>
+                  navigateTo('SharedMedia', {
+                    chatId: activeChatId,
+                    contactId: contact?.id,
+                    mediaTab: 'photos',
+                  })
+                }
+              >
+                <Text
+                  style={[
+                    styles.secondaryActionText,
+                    { color: colors.textPrimary },
+                  ]}
+                >
+                  🖼️ Shared Media
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
         <View
@@ -223,22 +256,24 @@ export default function ContactProfileScreen() {
             </Text>
           </View>
 
-          <View style={styles.switchRow}>
-            <View style={styles.switchTextWrap}>
-              <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>
-                Notifications
-              </Text>
-              <Text style={[styles.infoSub, { color: colors.textSecondary }]}>
-                {notificationsOn ? 'Enabled for this chat' : 'Muted'}
-              </Text>
+          {!isMyProfile ? (
+            <View style={styles.switchRow}>
+              <View style={styles.switchTextWrap}>
+                <Text style={[styles.infoTitle, { color: colors.textPrimary }]}>
+                  Notifications
+                </Text>
+                <Text style={[styles.infoSub, { color: colors.textSecondary }]}>
+                  {notificationsOn ? 'Enabled for this chat' : 'Muted'}
+                </Text>
+              </View>
+              <Switch
+                value={notificationsOn}
+                onValueChange={setNotificationsOn}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor="#FFFFFF"
+              />
             </View>
-            <Switch
-              value={notificationsOn}
-              onValueChange={setNotificationsOn}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>

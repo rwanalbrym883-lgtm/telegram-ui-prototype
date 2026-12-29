@@ -12,6 +12,29 @@ import { useApp } from '../context/AppContext';
 const DEFAULT_COUNTRY = { name: 'Palestine', code: 'PS', dialCode: '+970' };
 const SAMPLE_PHONE = '0567328855';
 
+function validateLocalPhone(rawPhone) {
+  const digitsOnly = String(rawPhone || '').replace(/\D/g, '');
+  const isTenWithZero = /^0\d{9}$/.test(digitsOnly);
+  const isNineWithoutZero = /^[1-9]\d{8}$/.test(digitsOnly);
+
+  if (!isTenWithZero && !isNineWithoutZero) {
+    return {
+      valid: false,
+      digits: digitsOnly,
+      normalized: digitsOnly,
+      error:
+        'Enter 10 digits starting with 0 (e.g. 0598968370) or 9 digits without 0 (e.g. 567328855).',
+    };
+  }
+
+  return {
+    valid: true,
+    digits: digitsOnly,
+    normalized: isTenWithZero ? digitsOnly.slice(1) : digitsOnly,
+    error: '',
+  };
+}
+
 export default function PhoneLoginScreen() {
   const {
     countries = [DEFAULT_COUNTRY],
@@ -28,13 +51,16 @@ export default function PhoneLoginScreen() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const activeCountry = selectedCountry || DEFAULT_COUNTRY;
-  const countryList = Array.isArray(countries) && countries.length > 0
-    ? countries
-    : [DEFAULT_COUNTRY];
+  const countryList =
+    Array.isArray(countries) && countries.length > 0
+      ? countries
+      : [DEFAULT_COUNTRY];
 
   function handleCountryCycle() {
     if (typeof setSelectedCountry !== 'function') return;
-    const currentIndex = countryList.findIndex((c) => c.code === activeCountry.code);
+    const currentIndex = countryList.findIndex(
+      (c) => c.code === activeCountry.code
+    );
     const nextCountry = countryList[(currentIndex + 1) % countryList.length];
     setSelectedCountry(nextCountry);
   }
@@ -44,23 +70,33 @@ export default function PhoneLoginScreen() {
     setPhoneInput(SAMPLE_PHONE);
   }
 
+  function handlePhoneChange(text) {
+    const digitsOnly = String(text || '').replace(/\D/g, '').slice(0, 10);
+    if (errorMessage) setErrorMessage('');
+    setPhoneInput(digitsOnly);
+  }
+
   function handleContinue() {
-    const cleaned = String(phoneInput).trim();
-    const digitsOnly = cleaned.replace(/\D/g, '');
-    if (!cleaned || digitsOnly.length < 6) {
-      setErrorMessage('Please enter a valid phone number (at least 6 digits).');
+    const result = validateLocalPhone(phoneInput);
+    if (!result.valid) {
+      setErrorMessage(result.error);
       return;
     }
+
     setErrorMessage('');
-    setPendingPhone(`${activeCountry.dialCode} ${cleaned}`);
+    setPendingPhone(`${activeCountry.dialCode} ${result.normalized}`);
     navigateTo('VerificationCode');
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
       <View style={styles.topBar}>
         <TouchableOpacity onPress={goBack} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: theme.colors.primary }]}>← Back</Text>
+          <Text style={[styles.backText, { color: theme.colors.primary }]}>
+            ← Back
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -68,7 +104,10 @@ export default function PhoneLoginScreen() {
         <Text
           style={[
             styles.heading,
-            { color: theme.colors.textPrimary, fontSize: theme.fontSize?.title ?? 24 },
+            {
+              color: theme.colors.textPrimary,
+              fontSize: theme.fontSize?.title ?? 24,
+            },
           ]}
         >
           Your Phone
@@ -76,7 +115,10 @@ export default function PhoneLoginScreen() {
         <Text
           style={[
             styles.helper,
-            { color: theme.colors.textSecondary, fontSize: theme.fontSize?.body ?? 15 },
+            {
+              color: theme.colors.textSecondary,
+              fontSize: theme.fontSize?.body ?? 15,
+            },
           ]}
         >
           Please confirm your country code and enter your phone number.
@@ -85,7 +127,10 @@ export default function PhoneLoginScreen() {
         <TouchableOpacity
           style={[
             styles.countryRow,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
           ]}
           onPress={handleCountryCycle}
         >
@@ -101,7 +146,10 @@ export default function PhoneLoginScreen() {
           <View
             style={[
               styles.codeBox,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
             <Text style={[styles.codeText, { color: theme.colors.textPrimary }]}>
@@ -111,15 +159,18 @@ export default function PhoneLoginScreen() {
 
           <TextInput
             value={phoneInput}
-            onChangeText={setPhoneInput}
+            onChangeText={handlePhoneChange}
             placeholder={SAMPLE_PHONE}
             placeholderTextColor={theme.colors.textSecondary}
             keyboardType="phone-pad"
+            maxLength={10}
             style={[
               styles.phoneInput,
               {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                borderColor: errorMessage
+                  ? theme.colors.danger
+                  : theme.colors.border,
                 color: theme.colors.textPrimary,
               },
             ]}
@@ -133,7 +184,9 @@ export default function PhoneLoginScreen() {
         </TouchableOpacity>
 
         {errorMessage ? (
-          <Text style={[styles.errorText, { color: theme.colors.danger }]}>{errorMessage}</Text>
+          <Text style={[styles.errorText, { color: theme.colors.danger }]}>
+            {errorMessage}
+          </Text>
         ) : null}
       </View>
 

@@ -53,6 +53,19 @@ const DARK_COLORS = {
   danger: '#F87171',
 };
 
+const SCALE_PRESETS = {
+  small: 0.9,
+  medium: 1,
+  large: 1.15,
+};
+
+const ACCENT_COLORS = {
+  blue: '#24A1DE',
+  teal: '#0D9488',
+  purple: '#7C3AED',
+  amber: '#D97706',
+};
+
 const TRANSLATIONS = {
   en: {
     settings: 'Settings',
@@ -134,6 +147,8 @@ export function AppProvider({ children }) {
     textSizeKey: 'medium',
   });
 
+  const [textScale, setTextScaleState] = useState(1);
+
   const [privacySettings, setPrivacySettings] = useState({
     lastSeen: 'Everyone',
     phoneVisibility: 'My Contacts',
@@ -164,6 +179,9 @@ export function AppProvider({ children }) {
 
   const isDark = appearance?.mode === 'dark';
   const isRTL = language === 'ar';
+  const accentKey = ACCENT_COLORS[appearance?.accentKey] ? appearance.accentKey : 'blue';
+  const textSizeKey =
+    textScale <= 0.92 ? 'small' : textScale >= 1.12 ? 'large' : 'medium';
 
   const theme = useMemo(() => {
     let built = null;
@@ -178,25 +196,33 @@ export function AppProvider({ children }) {
       ...(built?.colors && typeof built.colors === 'object' ? built.colors : {}),
     };
 
+    const selectedAccent = ACCENT_COLORS[accentKey] || baseColors.primary;
+
     const resolvedColors = isDark
       ? {
           ...baseColors,
           ...DARK_COLORS,
-          primary: built?.colors?.primary || DARK_COLORS.primary,
+          primary: selectedAccent,
         }
-      : baseColors;
+      : {
+          ...baseColors,
+          primary: selectedAccent,
+        };
+
+    const scaledFontSize = {
+      hero: Math.round((FALLBACK_THEME.fontSize.hero || 28) * textScale),
+      title: Math.round((FALLBACK_THEME.fontSize.title || 24) * textScale),
+      body: Math.round((FALLBACK_THEME.fontSize.body || 15) * textScale),
+    };
 
     return {
       ...FALLBACK_THEME,
       ...(built && typeof built === 'object' ? built : {}),
       mode: isDark ? 'dark' : 'light',
       colors: resolvedColors,
-      fontSize: {
-        ...FALLBACK_THEME.fontSize,
-        ...(built?.fontSize && typeof built.fontSize === 'object' ? built.fontSize : {}),
-      },
+      fontSize: scaledFontSize,
     };
-  }, [appearance, isDark]);
+  }, [appearance, isDark, accentKey, textScale]);
 
   function setThemeMode(nextMode) {
     const normalized = nextMode === 'dark' ? 'dark' : 'light';
@@ -204,6 +230,35 @@ export function AppProvider({ children }) {
       ...prev,
       mode: normalized,
     }));
+  }
+
+  function setAccentKey(nextAccent) {
+    const normalized = ACCENT_COLORS[nextAccent] ? nextAccent : 'blue';
+    setAppearance((prev) => ({
+      ...prev,
+      accentKey: normalized,
+    }));
+  }
+
+  function setTextScale(nextScale) {
+    const numeric = Number(nextScale);
+    if (!Number.isFinite(numeric)) return;
+    const clamped = Math.min(1.5, Math.max(0.85, Math.round(numeric * 20) / 20));
+    setTextScaleState(clamped);
+    const nextKey =
+      clamped <= 0.92 ? 'small' : clamped >= 1.12 ? 'large' : 'medium';
+    setAppearance((prev) => ({
+      ...prev,
+      textSizeKey: nextKey,
+    }));
+  }
+
+  function setTextSizeKey(nextSize) {
+    if (typeof nextSize === 'number') {
+      setTextScale(nextSize);
+      return;
+    }
+    setTextScale(SCALE_PRESETS[nextSize] || 1);
   }
 
   function setLanguage(nextLang) {
@@ -360,6 +415,12 @@ export function AppProvider({ children }) {
     theme,
     themeMode: appearance.mode,
     setThemeMode,
+    accentKey,
+    setAccentKey,
+    textSizeKey,
+    setTextSizeKey,
+    textScale,
+    setTextScale,
     isDark,
     language,
     setLanguage,

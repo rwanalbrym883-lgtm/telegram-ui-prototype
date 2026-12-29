@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  PanResponder,
   ScrollView,
   StyleSheet,
   Switch,
@@ -20,6 +21,125 @@ const FALLBACK_COLORS = {
   border: '#E5E7EB',
 };
 
+const ACCENT_OPTIONS = [
+  { key: 'blue', hex: '#24A1DE' },
+  { key: 'teal', hex: '#0D9488' },
+  { key: 'purple', hex: '#7C3AED' },
+  { key: 'amber', hex: '#D97706' },
+];
+
+function InterfaceScaleSlider({ value = 1, onChange, colors, isRTL }) {
+  const [trackWidth, setTrackWidth] = useState(220);
+  const min = 0.85;
+  const max = 1.5;
+  const step = 0.05;
+
+  const clampedValue = Math.min(max, Math.max(min, value));
+  const ratio = (clampedValue - min) / (max - min);
+  const percent = Math.round(clampedValue * 100);
+
+  const widthRef = useRef(trackWidth);
+  widthRef.current = trackWidth;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (evt) => {
+          const x = evt.nativeEvent.locationX;
+          const w = Math.max(1, widthRef.current);
+          const nextRatio = Math.min(1, Math.max(0, isRTL ? 1 - x / w : x / w));
+          const raw = min + nextRatio * (max - min);
+          const snapped = Math.round(raw / step) * step;
+          onChangeRef.current?.(Number(snapped.toFixed(2)));
+        },
+        onPanResponderMove: (evt) => {
+          const x = evt.nativeEvent.locationX;
+          const w = Math.max(1, widthRef.current);
+          const nextRatio = Math.min(1, Math.max(0, isRTL ? 1 - x / w : x / w));
+          const raw = min + nextRatio * (max - min);
+          const snapped = Math.round(raw / step) * step;
+          onChangeRef.current?.(Number(snapped.toFixed(2)));
+        },
+      }),
+    [isRTL]
+  );
+
+  const fillWidth = `${Math.round(ratio * 100)}%`;
+
+  return (
+    <View style={sliderStyles.wrap}>
+      <View
+        style={[
+          sliderStyles.topRow,
+          { flexDirection: isRTL ? 'row-reverse' : 'row' },
+        ]}
+      >
+        <Text style={[sliderStyles.label, { color: colors.textPrimary }]}>
+          {isRTL ? 'مقياس الواجهة الافتراضي' : 'Default interface scale'}
+        </Text>
+        <Text style={[sliderStyles.percent, { color: colors.primary }]}>
+          {percent}%
+        </Text>
+      </View>
+
+      <View
+        style={sliderStyles.touchArea}
+        onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+        {...panResponder.panHandlers}
+      >
+        <View style={[sliderStyles.track, { backgroundColor: colors.border }]}>
+          <View
+            style={[
+              sliderStyles.fill,
+              {
+                width: fillWidth,
+                backgroundColor: colors.primary,
+                alignSelf: isRTL ? 'flex-end' : 'flex-start',
+              },
+            ]}
+          />
+        </View>
+        <View
+          pointerEvents="none"
+          style={[
+            sliderStyles.thumb,
+            {
+              backgroundColor: colors.primary,
+              borderColor: colors.surfaceElevated,
+              [isRTL ? 'right' : 'left']: Math.max(
+                0,
+                Math.min(trackWidth - 18, ratio * (trackWidth - 18))
+              ),
+            },
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
+const sliderStyles = StyleSheet.create({
+  wrap: { marginTop: 8, gap: 6 },
+  topRow: { justifyContent: 'space-between', alignItems: 'center' },
+  label: { fontSize: 13, fontWeight: '600' },
+  percent: { fontSize: 13, fontWeight: '700' },
+  touchArea: { height: 28, justifyContent: 'center' },
+  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2 },
+  thumb: {
+    position: 'absolute',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    top: 5,
+  },
+});
+
 export default function SettingsScreen() {
   const {
     userProfile,
@@ -28,6 +148,10 @@ export default function SettingsScreen() {
     theme,
     themeMode,
     setThemeMode,
+    accentKey = 'blue',
+    setAccentKey,
+    textScale = 1,
+    setTextScale,
     language = 'en',
     setLanguage,
     isRTL = false,
@@ -47,12 +171,22 @@ export default function SettingsScreen() {
 
   const rowDir = { flexDirection: isRTL ? 'row-reverse' : 'row' };
   const textAlignStyle = { textAlign: isRTL ? 'right' : 'left' };
+  const previewFontSize = Math.round(14 * textScale);
 
   function handleToggleTheme(nextDark) {
     if (typeof setThemeMode === 'function') {
       setThemeMode(nextDark ? 'dark' : 'light');
     }
     setStatusMessage(nextDark ? t('darkEnabled') : t('lightEnabled'));
+  }
+
+  function handleSelectAccent(nextKey) {
+    if (typeof setAccentKey === 'function') {
+      setAccentKey(nextKey);
+    }
+    setStatusMessage(
+      isRTL ? `تم تغيير لون التمييز إلى ${nextKey}` : `Accent color set to ${nextKey}.`
+    );
   }
 
   function handleToggleLanguage() {
@@ -122,7 +256,12 @@ export default function SettingsScreen() {
 
           <TouchableOpacity
             style={[styles.editBtn, { borderColor: colors.border }]}
-            onPress={() => navigateTo('ContactProfile')}
+            onPress={() =>
+              navigateTo('ContactProfile', {
+                contactId: userProfile?.id || 'me',
+                isMe: true,
+              })
+            }
           >
             <Text style={[styles.editBtnText, { color: colors.primary }]}>
               {t('profile')}
@@ -333,6 +472,155 @@ export default function SettingsScreen() {
               { color: colors.primary },
             ]}
           >
+            {isRTL ? 'مظهر الدردشة' : 'Chat Appearance'}
+          </Text>
+
+          <View style={[styles.appearanceRow, rowDir]}>
+            {['light', 'dark'].map((mode) => {
+              const active = isDark ? mode === 'dark' : mode === 'light';
+              return (
+                <TouchableOpacity
+                  key={mode}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: active ? colors.primary : colors.border,
+                      backgroundColor: active ? colors.primary : colors.surface,
+                    },
+                  ]}
+                  onPress={() => handleToggleTheme(mode === 'dark')}
+                >
+                  <Text
+                    style={{
+                      color: active ? '#FFFFFF' : colors.textPrimary,
+                      fontWeight: '700',
+                      fontSize: 13,
+                    }}
+                  >
+                    {mode === 'dark'
+                      ? isRTL
+                        ? 'داكن'
+                        : 'Dark'
+                      : isRTL
+                      ? 'فاتح'
+                      : 'Light'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text
+            style={[
+              styles.rowSubtitle,
+              textAlignStyle,
+              { color: colors.textSecondary, marginTop: 10 },
+            ]}
+          >
+            {isRTL ? 'لون التمييز' : 'Accent Color'}
+          </Text>
+          <View style={[styles.appearanceRow, rowDir]}>
+            {ACCENT_OPTIONS.map((item) => {
+              const selected = accentKey === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={[
+                    styles.colorDot,
+                    {
+                      backgroundColor: item.hex,
+                      borderWidth: selected ? 3 : 1,
+                      borderColor: selected ? colors.textPrimary : colors.border,
+                    },
+                  ]}
+                  onPress={() => handleSelectAccent(item.key)}
+                />
+              );
+            })}
+          </View>
+
+          <InterfaceScaleSlider
+            value={textScale}
+            onChange={(nextScale) => {
+              setTextScale?.(nextScale);
+              setStatusMessage(
+                isRTL
+                  ? `مقياس الواجهة: ${Math.round(nextScale * 100)}%`
+                  : `Default interface scale: ${Math.round(nextScale * 100)}%.`
+              );
+            }}
+            colors={colors}
+            isRTL={isRTL}
+          />
+
+          <View
+            style={[
+              styles.previewBox,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                marginVertical: 12,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.previewBubbleIncoming,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: colors.border,
+                  alignSelf: isRTL ? 'flex-end' : 'flex-start',
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: colors.textPrimary,
+                  fontSize: previewFontSize,
+                  textAlign: isRTL ? 'right' : 'left',
+                }}
+              >
+                {isRTL ? 'جاهزة للتسليم؟' : 'Ready for submission?'}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.previewBubbleOutgoing,
+                {
+                  backgroundColor: colors.primary,
+                  alignSelf: isRTL ? 'flex-start' : 'flex-end',
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: previewFontSize,
+                  textAlign: isRTL ? 'right' : 'left',
+                }}
+              >
+                {isRTL ? 'آه، المعاينة بتتحدث فوراً.' : 'Yes, preview updates live.'}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.sectionCard,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.sectionTitle,
+              textAlignStyle,
+              { color: colors.primary },
+            ]}
+          >
             {t('accountInfo')}
           </Text>
 
@@ -440,4 +728,41 @@ const styles = StyleSheet.create({
   rowSubtitle: { fontSize: 12 },
   valueBadge: { fontSize: 13, fontWeight: '700' },
   chevron: { fontSize: 20, fontWeight: '600' },
+  appearanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+    flexWrap: 'wrap',
+  },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  colorDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+  },
+  previewBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+  },
+  previewBubbleIncoming: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '82%',
+  },
+  previewBubbleOutgoing: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '82%',
+  },
 });
