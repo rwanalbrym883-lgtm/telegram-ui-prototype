@@ -8,6 +8,7 @@ import VerificationCodeScreen from './src/screens/VerificationCodeScreen';
 import ChatListScreen from './src/screens/ChatListScreen';
 import ChatRoomScreen from './src/screens/ChatRoomScreen';
 import ChannelViewScreen from './src/screens/ChannelViewScreen';
+import ChannelInfoScreen from './src/screens/ChannelInfoScreen';
 import GroupChatScreen from './src/screens/GroupChatScreen';
 import ChatSearchScreen from './src/screens/ChatSearchScreen';
 import ContactsScreen from './src/screens/ContactsScreen';
@@ -41,6 +42,7 @@ function ScreenRouter() {
   if (currentScreen === 'ChatList') return <ChatListScreen />;
   if (currentScreen === 'ChatRoom') return <ChatRoomScreen />;
   if (currentScreen === 'ChannelView') return <ChannelViewScreen routeParams={params} />;
+  if (currentScreen === 'ChannelInfo') return <ChannelInfoScreen routeParams={params} />;
   if (currentScreen === 'GroupChat') return <GroupChatScreen />;
   if (currentScreen === 'ChatSearch') return <ChatSearchScreen />;
   if (currentScreen === 'Contacts') return <ContactsScreen />;
